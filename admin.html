@@ -1,0 +1,43 @@
+<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Velour Beauty admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#3a2a31,#1a1417 70%);color:#f6efe6;font:17px/1.6 Figtree,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:28px 18px}h1,h2{font-family:"Playfair Display",Georgia,serif;font-weight:500;color:#e4c895}h1{text-align:center;font-size:32px}
+.card{background:#fffaf4;color:#24231f;padding:22px;border-top:4px solid #c2a06a;box-shadow:0 24px 60px #0006;margin-bottom:22px}.card h2{color:#6b5328;margin-top:0}
+label{display:block;margin:14px 0;font-weight:600}input,select,textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:13px;border:1px solid #cdbf9f;background:#fff;font:16px Figtree,sans-serif}
+button{margin:6px 6px 6px 0;padding:13px 22px;border:1px solid #c2a06a;background:linear-gradient(135deg,#e4c895,#b8935a);color:#1a1417;font:600 16px Figtree,sans-serif;cursor:pointer}button.alt{background:none;color:inherit}button:disabled{opacity:.5}
+.row{display:flex;gap:12px;align-items:center;border-top:1px solid #e4ded3;padding:10px 0}.row img{width:56px;height:70px;object-fit:cover}.row div{flex:1}#thumb{max-width:140px}
+#msg{position:sticky;bottom:0;background:#e4c895;color:#1a1417;padding:10px 14px}#msg:empty{display:none}[hidden]{display:none!important}
+</style></head><body><main><h1>Velour Beauty</h1><p style="text-align:center"><a href="index.html" style="color:#e4c895">← View store</a></p>
+<form id="login" class="card"><h2>Admin sign in</h2><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="pass" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<div id="app" hidden><p style="text-align:right"><button class="alt" id="out">Sign out</button></p>
+<form id="f" class="card"><h2 id="title">Add a product</h2>
+<label>Image<input type="file" id="file" accept="image/*"></label><img id="thumb" alt="" hidden>
+<label>Product name<input id="name" required></label>
+<label>Heading (short line shown on the image)<input id="heading"></label>
+<label>Category<select id="category"><option>Skincare</option><option>Beauty</option><option>Haircare</option><option>Wellness</option><option value="Tools">Beauty Tools</option></select></label>
+<label>Price in rand<input id="price" type="number" min="0" step="0.01" required></label>
+<label>Description<textarea id="description" rows="3"></textarea></label>
+<label hidden>Payment link for this product<input id="link" type="url" pattern="https://.*" placeholder="https://"></label>
+<button>Save product</button><button type="reset" class="alt">Clear</button></form>
+<div class="card"><h2>Your products</h2><div id="list"></div></div></div><p id="msg" role="status"></p></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your Supabase project URL and publishable key between the quotes.
+// Never put the secret key here.
+window.RS_CONFIG={url:"https://ndofkmyxzjaexanocfpn.supabase.co",key:"sb_publishable_SxOxtwPOAkuA4Y5xhrl33g_QeN-K4N6"};
+
+</script><script>
+const $=id=>document.getElementById(id),keys=["name","heading","category","price","description","link"],say=t=>$("msg").textContent=t;
+const c=window.RS_CONFIG||{};let db,items=[],editing=null,image="";
+if(c.url&&window.supabase)db=supabase.createClient(c.url,c.key);else say("Setup needed: add your project URL and key to config.js, then reload.");
+function view(session){$("login").hidden=!!session;$("app").hidden=!session;if(session)load()}
+async function load(){const{data,error}=await db.from("products").select("*").order("created_at",{ascending:false});if(error)return say("Could not load products: "+error.message);items=data;draw()}
+function show(){$("thumb").src=image;$("thumb").hidden=!image}
+function draw(){$("list").textContent=items.length?"":"No products yet. Add your first one above.";items.forEach(p=>{const r=document.createElement("div");r.className="row";const i=new Image();i.src=p.image;i.alt="";const t=document.createElement("div");t.textContent=p.name+" · R"+Number(p.price).toFixed(2);r.append(i,t);[["Edit",()=>{editing=p.id;keys.forEach(k=>$(k).value=p[k]??"");image=p.image;show();$("title").textContent="Edit product";$("f").scrollIntoView()}],["Delete",async()=>{if(!confirm("Delete "+p.name+"?"))return;const{data,error}=await db.from("products").delete().eq("id",p.id).select();if(error||!data.length)return say("Not deleted. Check that you are signed in as the admin.");if(editing===p.id)$("f").reset();say("Product deleted.");load()}]].forEach(([n,fn])=>{const b=document.createElement("button");b.type="button";b.className="alt";b.textContent=n;b.onclick=fn;r.append(b)});$("list").append(r)})}
+$("file").onchange=e=>{const file=e.target.files[0];if(!file)return;const img=new Image();img.onload=()=>{const s=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);image=c.toDataURL("image/jpeg",.8);show();URL.revokeObjectURL(img.src)};img.onerror=()=>$("msg").textContent="That image could not be read. Use a JPG or PNG.";img.src=URL.createObjectURL(file)};
+$("f").onsubmit=async e=>{e.preventDefault();if(!image)return say("Choose an image first.");const p={image};keys.forEach(k=>p[k]=$(k).value.trim());const btn=e.submitter;btn.disabled=true;say("Saving…");const q=db.from("products");const{data,error}=await(editing?q.update(p).eq("id",editing):q.insert(p)).select();btn.disabled=false;if(error||!data.length)return say("Not saved: "+(error?error.message:"you do not have permission."));$("f").reset();say("Saved. It is now on your store.");load()};
+$("f").onreset=()=>{editing=null;image="";show();$("title").textContent="Add a product"};
+$("login").onsubmit=async e=>{e.preventDefault();if(!db)return;say("Signing in…");const{data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("pass").value});if(error)return say("Sign in failed: "+error.message);$("pass").value="";say("");view(data.session)};
+$("out").onclick=async()=>{await db.auth.signOut();view(null)};
+if(db)db.auth.getSession().then(({data})=>view(data.session));
+</script></body></html>
