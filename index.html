@@ -220,4 +220,51 @@ document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');i
 if(location.hash)dispatchEvent(new Event("hashchange"));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadProducts()});
 </script>
+<style>
+.vc section{border-top:1px solid var(--line);padding:18px 0;color:var(--ink);font-size:14px;line-height:1.6}
+.vc h3{font-family:var(--serif);margin:0 0 8px;font-size:18px}
+.vc .box{background:var(--sage);padding:12px 14px;border-radius:10px}
+.vc .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.vc .trio div{border:1px solid var(--line);border-radius:10px;padding:10px 4px;font-size:12px}
+.vc summary{cursor:pointer;padding:8px 0;font-weight:600}
+.vc-bar{position:sticky;bottom:-25px;display:flex;justify-content:space-between;align-items:center;background:var(--white);border-top:1px solid var(--line);padding:12px 0;z-index:2}
+</style>
+<script>
+/* ===== VELOUR SETTINGS: fill in only what is TRUE. Blank = hidden. ===== */
+const VC={
+ deliveryDays:0,      /* most working days an order takes, e.g. 5 */
+ returnsText:"",      /* your real returns policy, one sentence */
+ saleEnds:"",         /* e.g. "2027-01-31T23:59:00+02:00" */
+ stock:{},            /* e.g. {"Exact product name":7} */
+ reviews:{}           /* e.g. {"Exact product name":[{name:"",stars:5,text:"",photo:""}]} */
+};
+(()=>{
+ const body=document.getElementById("infoBody");
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const sec=h=>h?`<section>${h}</section>`:"";
+ const day=d=>d.toLocaleDateString("en-ZA",{weekday:"short",day:"numeric",month:"short"});
+ function build(){
+  if(!body.querySelector(".quick-img")||body.querySelector(".vc"))return;
+  const name=document.getElementById("infoTitle").textContent.trim();
+  let date="";
+  if(VC.deliveryDays>0){const d=new Date();for(let n=0;n<VC.deliveryDays;){d.setDate(d.getDate()+1);if(d.getDay()%6)n++}
+   date=`<div class="box">Order now, get it by <strong>${day(d)}</strong></div>`}
+  const ship=`<h3>Shipping</h3><div class="box">Free shipping on orders over R1,000</div>`;
+  const rv=VC.reviews[name]||[];
+  const reviews=rv.length?`<h3>★ ${(rv.reduce((a,r)=>a+r.stars,0)/rv.length).toFixed(1)} from ${rv.length} review${rv.length>1?"s":""}</h3>`+rv.map(r=>`<p><strong>${esc(r.name)}</strong> ${"★".repeat(r.stars)}<br>${esc(r.text)}</p>${r.photo?`<img src="${esc(r.photo)}" alt="Customer photo" style="width:80px;border-radius:8px">`:""}`).join(""):"";
+  const trust=`<div class="trio"><div>🔒<br>Secure checkout</div><div>💳<br>Pay with Yoco</div><div>🚚<br>Delivered to you</div></div>${VC.returnsText?`<p class="box">${esc(VC.returnsText)}</p>`:""}`;
+  const left=VC.stock[name],ms=Date.parse(VC.saleEnds)-Date.now();
+  let urgent=ms>0?`<div class="box">Sale ends in <strong>${Math.floor(ms/864e5)}d ${Math.floor(ms/36e5)%24}h ${Math.floor(ms/6e4)%60}m</strong></div>`:"";
+  if(left>0)urgent+=`<p><strong>Only ${left} left in stock</strong></p>`;
+  const q=(a,b)=>`<details><summary>${a}</summary><p>${b}</p></details>`;
+  const faq=`<h3>Questions, answered</h3>`+q("How much is delivery?","Orders over R1,000 ship free.")+q("Is checkout secure?","Payment happens on Yoco’s secure payment page.")+(VC.deliveryDays>0?q("How long does delivery take?",`Up to ${VC.deliveryDays} working days.`):"")+(VC.returnsText?q("Can I return it?",esc(VC.returnsText)):"");
+  const buy=body.querySelector(".buy-stack .pay"),price=body.querySelector(".price");
+  const wrap=document.createElement("div");wrap.className="vc";
+  wrap.innerHTML=[date,ship,reviews,trust,urgent,faq].map(sec).join("")+(buy&&price?`<div class="vc-bar"><strong>${price.textContent}</strong><button type="button" class="btn pay">Buy now</button></div>`:"");
+  const stack=body.querySelector(".buy-stack");stack?stack.after(wrap):body.append(wrap);
+  const b=wrap.querySelector(".vc-bar button");if(b)b.onclick=()=>buy.click();
+ }
+ new MutationObserver(build).observe(body,{childList:true});
+})();
+</script>
 </body></html>
